@@ -1,18 +1,16 @@
 # PingBoard — Fast Handoff
 
 - **Branch:** `main` (`https://github.com/Dai-pq/PingBoard.git`)
-- **Latest Code Commit:** `393e3ee` (Build Release 0 warning; 32 Unit + 9 Integration tests pass).
-- **Điểm dừng sạch:** Vừa hoàn tất 100% **Tuần 2** (Security Core + F01 Auth + F02 MonitorEndpoint CRUD & UI). Không có file sửa dở.
-- **Task kế tiếp (Tuần 3.1 — F03 SSRF Socket Filter & HTTP Checker):**
-  - Tạo `src/PingBoard.Infrastructure/Monitoring/SsrfOptions.cs` (`PINGBOARD_ALLOW_PRIVATE_NETWORK`)
-  - Tạo `src/PingBoard.Infrastructure/Monitoring/SsrfIpValidator.cs` (full IPv4/IPv6 CIDR blocklist, `MapToIPv4()`, luôn chặn `169.254.169.254` & `fd00:ec2::254`)
-  - Tạo `src/PingBoard.Infrastructure/Monitoring/SsrfSafeConnectCallback.cs` (DNS 1 lần, reject nếu bất kỳ IP nào cấm, thử nối tuần tự IPv4 trước)
-  - Tạo `src/PingBoard.Infrastructure/Monitoring/HttpMonitorChecker.cs` (2 named client `MonitorStrict` & `MonitorInsecureTls`, `UseProxy=false`, `AllowAutoRedirect=false` max 5 hops, `ResponseHeadersRead` + cap 64 KB, giải mã `EncryptedHeaders`, dùng `ExpectedStatusCodeParser`, phân loại `ErrorType`)
-  - Đăng ký DI trong `src/PingBoard.Infrastructure/InfrastructureServiceCollectionExtensions.cs`
-  - Viết Unit Tests trong `tests/PingBoard.UnitTests/Monitoring/SsrfIpValidatorTests.cs` & `HttpMonitorCheckerTests.cs`
-- **Lưu ý quan trọng:**
-  - `Program.cs` dùng `Log.Logger = ...CreateLogger()` (không dùng `CreateBootstrapLogger()` để tránh lỗi frozen logger trong `WebApplicationFactory`).
+- **Latest Code Commit:** `c652161` (Build Release 0 warning; **127 Unit + 17 Integration = 144/144 tests pass**).
+- **Trạng thái:** Đã hoàn tất 100% **Tuần 1 → Tuần 8 (Release v1.0)** theo `docs/PingBoard_Plan_v2.0.md`. Working tree sạch, mọi atomic task đã commit & push lên `origin main`.
+- **Các bước tùy chọn kế tiếp:**
+  1. Kiểm thử Docker Compose full stack (`docker compose up -d --build`) và chạy drill `./scripts/backup.sh` / `./scripts/restore.sh` trên môi trường Docker thực tế.
+  2. Tạo release tag `v1.0.0` (khi user yêu cầu).
+  3. Triển khai Release 1.1 (P2): TCP/ICMP/Keyword checkers (`IMonitorChecker`), Email SMTP (`IAlertSender`), hoặc UI nâng cao.
+- **Lưu ý vận hành:**
+  - `Program.cs` dùng `Log.Logger = ...CreateLogger()`.
   - Các Integration Test class mới bắt buộc gắn `[Collection("Integration")]` để dùng chung 1 container PostgreSQL 17.
+  - Khi test liên quan tới `NotificationDispatcherService` trên shared factory, dùng virtual clock tương lai (ví dụ `+30 ngày`) để tránh race với background hosted dispatcher.
 - **Lệnh build & test gọn (PowerShell):**
   ```powershell
   $env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"; $env:PATH="$env:USERPROFILE\.dotnet;$env:PATH"
