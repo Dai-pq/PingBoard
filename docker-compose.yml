@@ -1,0 +1,104 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: pingboard-caddy
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - PINGBOARD_DOMAIN=${PINGBOARD_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pingboard-app
+    restart: unless-stopped
+    mem_limit: 384m
+    expose:
+      - "8080"
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - DOTNET_GCConserveMemory=5
+      - ConnectionStrings__Default=Host=db;Port=5432;Database=${POSTGRES_DB:-pingboard};Username=${POSTGRES_USER:-pingboard};Password=${POSTGRES_PASSWORD};Maximum Pool Size=20;Timeout=15
+      - PINGBOARD_ADMIN_EMAIL=${PINGBOARD_ADMIN_EMAIL:-admin@example.com}
+      - PINGBOARD_ADMIN_PASSWORD=${PINGBOARD_ADMIN_PASSWORD:-}
+      - PINGBOARD_ENCRYPTION_KEY=${PINGBOARD_ENCRYPTION_KEY}
+      - PINGBOARD_ALLOW_PRIVATE_NETWORK=${PINGBOARD_ALLOW_PRIVATE_NETWORK:-false}
+      - PINGBOARD_CANARY_ENABLED=${PINGBOARD_CANARY_ENABLED:-true}
+      - PINGBOARD_CANARY_TARGETS=${PINGBOARD_CANARY_TARGETS:-1.1.1.1:443,8.8.8.8:53}
+      - PINGBOARD_WORKER_COUNT=${PINGBOARD_WORKER_COUNT:-100}
+      - PINGBOARD_AUTO_MIGRATE=${PINGBOARD_AUTO_MIGRATE:-true}
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - app_keys:/app/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:17-alpine
+    container_name: pingboard-db
+    restart: unless-stopped
+    mem_limit: 350m
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-pingboard}
+      - POSTGRES_USER=${POSTGRES_USER:-pingboard}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - max_connections=30
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pingboard} -d ${POSTGRES_DB:-pingboard}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pg_data:
+  app_keys:
+  caddy_data:
+  caddy_config:

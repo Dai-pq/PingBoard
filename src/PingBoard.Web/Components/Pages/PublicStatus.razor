@@ -1,0 +1,7 @@
+@page "/status"
+@attribute [Microsoft.AspNetCore.OutputCaching.OutputCache(Duration = 30)]
+
+<PageTitle>PingBoard Status</PageTitle>
+
+<h1>Trạng thái Hệ thống (Public Status)</h1>
+<p>Trang này được render bằng Static SSR + Output Cache 30 giây (không mở SignalR WebSocket).</p>

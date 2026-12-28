@@ -1,0 +1,32 @@
+## .NET / C#
+bin/
+obj/
+out/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+.idea/
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+## Environment & Secrets
+.env
+.env.*
+!.env.example
+*.dump
+*.sql.gz
+*.key
+*.pem
+
+## OS & Temp
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
