@@ -70,11 +70,28 @@ public static class InfrastructureServiceCollectionExtensions
             }
         });
 
+        services.Configure<CanaryOptions>(options =>
+        {
+            if (bool.TryParse(configuration[CanaryOptions.EnabledEnvVar], out var enabled))
+            {
+                options.Enabled = enabled;
+            }
+
+            var targets = configuration[CanaryOptions.TargetsEnvVar];
+            if (!string.IsNullOrWhiteSpace(targets))
+            {
+                options.Targets = targets;
+            }
+        });
+
         services.AddSingleton<ISchedulerHeartbeat, SchedulerHeartbeat>();
         services.AddSingleton<MonitoringMetrics>();
         services.AddSingleton<MonitoringChannels>();
         services.AddSingleton<MonitorSchedulerEngine>();
         services.AddSingleton<IMonitorScheduleNotifier>(sp => sp.GetRequiredService<MonitorSchedulerEngine>());
+        services.AddSingleton<IMonitorEventPublisher, MonitorEventPublisher>();
+        services.AddSingleton<ICanaryProbe, TcpCanaryProbe>();
+        services.AddSingleton<CanaryOutageGuard>();
         services.AddSingleton<SsrfSafeConnectCallback>();
         services.AddSingleton<IMonitorChecker, HttpMonitorChecker>();
 

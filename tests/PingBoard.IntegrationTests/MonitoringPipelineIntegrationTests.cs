@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PingBoard.Application.Features.Endpoints;
 using PingBoard.Application.Interfaces;
@@ -12,6 +13,7 @@ using PingBoard.Application.Scheduling;
 using PingBoard.Domain.Entities;
 using PingBoard.Domain.Enums;
 using PingBoard.Infrastructure.Monitoring;
+using PingBoard.Infrastructure.Persistence;
 using Xunit;
 
 namespace PingBoard.IntegrationTests;
@@ -118,30 +120,36 @@ public sealed class MonitoringPipelineIntegrationTests(PingBoardWebApplicationFa
         engine.TryGetEndpoint(okEndpointId, out _).Should().BeTrue();
         engine.TryGetEndpoint(failEndpointId, out _).Should().BeTrue();
 
-        // Dispatch jobs through the real bounded channel and read worker outcomes
+        // Dispatch jobs through the real bounded channel and verify BatchWriterService persists to PostgreSQL
         var channels = privateFactory.Services.GetRequiredService<MonitoringChannels>();
         var now = DateTimeOffset.UtcNow;
         await channels.Jobs.Writer.WriteAsync(new CheckJob(okEndpointId, now));
         await channels.Jobs.Writer.WriteAsync(new CheckJob(failEndpointId, now));
 
-        var received = new Dictionary<Guid, CheckOutcome>();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (received.Count < 2)
+        CheckResult? okResult = null;
+        CheckResult? failResult = null;
+        var persistDeadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while ((okResult is null || failResult is null) && DateTimeOffset.UtcNow < persistDeadline)
         {
-            var outcome = await channels.Results.Reader.ReadAsync(cts.Token);
-            if (outcome.MonitorEndpointId == okEndpointId || outcome.MonitorEndpointId == failEndpointId)
+            await using var checkScope = privateFactory.Services.CreateAsyncScope();
+            var db = checkScope.ServiceProvider.GetRequiredService<PingBoardDbContext>();
+            okResult = await db.CheckResults.AsNoTracking().FirstOrDefaultAsync(r => r.MonitorEndpointId == okEndpointId);
+            failResult = await db.CheckResults.AsNoTracking().FirstOrDefaultAsync(r => r.MonitorEndpointId == failEndpointId);
+            if (okResult is null || failResult is null)
             {
-                received[outcome.MonitorEndpointId] = outcome;
+                await Task.Delay(100);
             }
         }
 
-        received[okEndpointId].IsSuccess.Should().BeTrue();
-        received[okEndpointId].StatusCode.Should().Be(200);
-        received[okEndpointId].ErrorType.Should().Be(ErrorType.None);
+        okResult.Should().NotBeNull();
+        okResult!.IsSuccess.Should().BeTrue();
+        okResult.StatusCode.Should().Be(200);
+        okResult.ErrorType.Should().Be(ErrorType.None);
 
-        received[failEndpointId].IsSuccess.Should().BeFalse();
-        received[failEndpointId].StatusCode.Should().Be(500);
-        received[failEndpointId].ErrorType.Should().Be(ErrorType.StatusMismatch);
+        failResult.Should().NotBeNull();
+        failResult!.IsSuccess.Should().BeFalse();
+        failResult.StatusCode.Should().Be(500);
+        failResult.ErrorType.Should().Be(ErrorType.StatusMismatch);
     }
 
     private static async Task<MockTargetHost> StartMockTargetAsync()

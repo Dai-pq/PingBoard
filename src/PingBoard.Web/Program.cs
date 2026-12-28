@@ -105,6 +105,7 @@ try
     builder.Services.AddPingBoardInfrastructure(builder.Configuration);
     builder.Services.AddHostedService<SchedulerService>();
     builder.Services.AddHostedService<WorkerPoolService>();
+    builder.Services.AddHostedService<BatchWriterService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
