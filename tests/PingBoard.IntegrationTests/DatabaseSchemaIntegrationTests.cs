@@ -39,6 +39,9 @@ public sealed class PingBoardWebApplicationFactory : WebApplicationFactory<Progr
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("PINGBOARD_AUTO_MIGRATE", "true");
         builder.UseSetting("PINGBOARD_ENCRYPTION_KEY", "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=");
+        builder.UseSetting("PINGBOARD_ADMIN_EMAIL", "admin@pingboard.test");
+        builder.UseSetting("PINGBOARD_ADMIN_PASSWORD", "InitialStrongPass123!");
+        builder.UseSetting("PINGBOARD_LOGIN_RATE_LIMIT", "100");
         builder.UseSetting("PINGBOARD_KEYS_DIR", Path.Combine(Path.GetTempPath(), $"pingboard-keys-{Guid.NewGuid():N}"));
     }
 }

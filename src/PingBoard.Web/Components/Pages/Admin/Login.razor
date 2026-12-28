@@ -1,0 +1,43 @@
+@page "/admin/login"
+
+<PageTitle>Đăng nhập — PingBoard</PageTitle>
+
+<h1>Đăng nhập Quản trị</h1>
+<form id="login-form" style="display:flex;flex-direction:column;gap:0.75rem;max-width:360px;">
+    <label>
+        Email
+        <input id="email" type="email" required autocomplete="username" style="width:100%;padding:0.5rem;" />
+    </label>
+    <label>
+        Mật khẩu
+        <input id="password" type="password" required autocomplete="current-password" style="width:100%;padding:0.5rem;" />
+    </label>
+    <button type="submit" style="padding:0.6rem 1rem;cursor:pointer;">Đăng nhập</button>
+    <p id="login-error" style="color:#c62828;margin:0;"></p>
+</form>
+
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('login-error');
+    errEl.textContent = '';
+    const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+        })
+    });
+    if (res.ok) {
+        const data = await res.json();
+        window.location.href = data.mustChangePassword ? '/admin/change-password' : '/admin/monitors';
+    } else if (res.status === 423) {
+        errEl.textContent = 'Tài khoản tạm khóa 15 phút do nhập sai nhiều lần.';
+    } else if (res.status === 429) {
+        errEl.textContent = 'Quá nhiều lượt thử. Vui lòng thử lại sau 1 phút.';
+    } else {
+        errEl.textContent = 'Email hoặc mật khẩu không đúng.';
+    }
+});
+</script>

@@ -1,7 +1,11 @@
 using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using PingBoard.Application.Features.Auth;
 using PingBoard.Infrastructure;
 using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
@@ -54,6 +58,49 @@ try
         options.KnownProxies.Clear();
     });
 
+    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options =>
+        {
+            options.Cookie.Name = "pingboard.auth";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.SlidingExpiration = true;
+            options.ExpireTimeSpan = TimeSpan.FromHours(12);
+            options.LoginPath = "/admin/login";
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnRedirectToLogin = ctx =>
+                {
+                    if (ctx.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        return Task.CompletedTask;
+                    }
+
+                    ctx.Response.Redirect(ctx.RedirectUri);
+                    return Task.CompletedTask;
+                },
+            };
+        });
+
+    builder.Services.AddAuthorization();
+
+    var loginRateLimit = builder.Configuration.GetValue("PINGBOARD_LOGIN_RATE_LIMIT", defaultValue: 10);
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = loginRateLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+    });
+
     builder.Services.AddOutputCache();
     builder.Services.AddPingBoardInfrastructure(builder.Configuration);
     builder.Services.AddHostedService<BootstrapHeartbeatService>();
@@ -69,6 +116,12 @@ try
         await using var scope = app.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<PingBoardDbContext>();
         await dbContext.Database.MigrateAsync();
+
+        var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        await authService.SeedInitialAdminAsync(
+            builder.Configuration["PINGBOARD_ADMIN_EMAIL"],
+            builder.Configuration["PINGBOARD_ADMIN_PASSWORD"],
+            CancellationToken.None);
     }
 
     app.UseForwardedHeaders();
@@ -79,11 +132,47 @@ try
     }
 
     app.UseSerilogRequestLogging();
+    app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    // Enforce password change on first login before accessing other admin/api endpoints
+    app.Use(async (context, next) =>
+    {
+        if (context.User.Identity?.IsAuthenticated == true
+            && string.Equals(context.User.FindFirst(AuthEndpoints.MustChangePasswordClaim)?.Value, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            var path = context.Request.Path;
+            var isAllowed = path.StartsWithSegments("/api/auth", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/admin/change-password", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/admin/login", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/status", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase);
+
+            if (!isAllowed)
+            {
+                if (path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new { error = "Password change required.", code = "MustChangePassword" });
+                    return;
+                }
+
+                context.Response.Redirect("/admin/change-password");
+                return;
+            }
+        }
+
+        await next();
+    });
+
     app.UseOutputCache();
     app.UseAntiforgery();
 
     app.MapStaticAssets();
     app.MapPingBoardHealthEndpoints();
+    app.MapPingBoardAuthEndpoints();
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

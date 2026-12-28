@@ -21,6 +21,7 @@ csharp_prefer_braces = true:warning
 dotnet_diagnostic.MA0004.severity = none
 dotnet_diagnostic.MA0048.severity = suggestion
 dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA1873.severity = suggestion
 dotnet_diagnostic.CA1711.severity = suggestion
 dotnet_diagnostic.CA1716.severity = suggestion
 dotnet_diagnostic.CA1062.severity = none
