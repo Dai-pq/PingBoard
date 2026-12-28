@@ -5,6 +5,7 @@ using PingBoard.Application.Interfaces;
 using PingBoard.Application.Scheduling;
 using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
+using PingBoard.Infrastructure.Security;
 
 namespace PingBoard.Infrastructure;
 
@@ -19,7 +20,14 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton(TimeProvider.System);
         services.Configure<SchedulerOptions>(configuration.GetSection(SchedulerOptions.SectionName));
+        services.Configure<EncryptionOptions>(options =>
+        {
+            options.Key = configuration[EncryptionOptions.EnvVarName] ?? string.Empty;
+        });
+
         services.AddSingleton<ISchedulerHeartbeat, SchedulerHeartbeat>();
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<IPasswordHasher, PasswordHasherService>();
 
         services.AddDbContext<PingBoardDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>

@@ -38,6 +38,7 @@ public sealed class PingBoardWebApplicationFactory : WebApplicationFactory<Progr
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("PINGBOARD_AUTO_MIGRATE", "true");
+        builder.UseSetting("PINGBOARD_ENCRYPTION_KEY", "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=");
         builder.UseSetting("PINGBOARD_KEYS_DIR", Path.Combine(Path.GetTempPath(), $"pingboard-keys-{Guid.NewGuid():N}"));
     }
 }

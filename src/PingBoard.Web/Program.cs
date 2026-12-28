@@ -7,6 +7,7 @@ using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
 using PingBoard.Web.Components;
 using PingBoard.Web.Endpoints;
+using PingBoard.Web.Logging;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -21,6 +22,7 @@ try
         configuration
             .ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
+            .Destructure.With<SensitiveDataDestructuringPolicy>()
             .Enrich.FromLogContext());
 
     // Persist Data Protection keys for auth cookies & Blazor antiforgery across restarts
