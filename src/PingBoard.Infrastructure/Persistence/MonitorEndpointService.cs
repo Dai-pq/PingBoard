@@ -11,7 +11,8 @@ namespace PingBoard.Infrastructure.Persistence;
 public sealed class MonitorEndpointService(
     PingBoardDbContext dbContext,
     ISecretProtector secretProtector,
-    TimeProvider timeProvider) : IMonitorEndpointService
+    TimeProvider timeProvider,
+    IMonitorScheduleNotifier scheduleNotifier) : IMonitorEndpointService
 {
     public async Task<IReadOnlyList<MonitorEndpointSummaryDto>> ListAsync(CancellationToken cancellationToken)
     {
@@ -94,6 +95,7 @@ public sealed class MonitorEndpointService(
 
         dbContext.MonitorEndpoints.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
+        scheduleNotifier.NotifyEndpointsChanged();
 
         return new OperationResult<MonitorEndpointDetailDto>(OperationStatus.Success, MapDetail(entity));
     }
@@ -137,6 +139,7 @@ public sealed class MonitorEndpointService(
                 ErrorMessage: "Endpoint was modified by another request. Please refresh and try again.");
         }
 
+        scheduleNotifier.NotifyEndpointsChanged();
         return new OperationResult<MonitorEndpointDetailDto>(OperationStatus.Success, MapDetail(entity));
     }
 
@@ -211,6 +214,7 @@ public sealed class MonitorEndpointService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        scheduleNotifier.NotifyEndpointsChanged();
         return new OperationResult<bool>(OperationStatus.Success, isPaused);
     }
 
@@ -246,6 +250,7 @@ public sealed class MonitorEndpointService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        scheduleNotifier.NotifyEndpointsChanged();
         return new OperationResult<bool>(OperationStatus.Success, true);
     }
 

@@ -103,7 +103,8 @@ try
 
     builder.Services.AddOutputCache();
     builder.Services.AddPingBoardInfrastructure(builder.Configuration);
-    builder.Services.AddHostedService<BootstrapHeartbeatService>();
+    builder.Services.AddHostedService<SchedulerService>();
+    builder.Services.AddHostedService<WorkerPoolService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();

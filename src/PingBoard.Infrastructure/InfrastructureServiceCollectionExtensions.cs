@@ -22,11 +22,46 @@ public static class InfrastructureServiceCollectionExtensions
             ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
         services.AddSingleton(TimeProvider.System);
-        services.Configure<SchedulerOptions>(configuration.GetSection(SchedulerOptions.SectionName));
         services.Configure<EncryptionOptions>(options =>
         {
             options.Key = configuration[EncryptionOptions.EnvVarName] ?? string.Empty;
         });
+
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<IPasswordHasher, PasswordHasherService>();
+        services.AddMonitoringServices(configuration);
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
+
+        services.AddDbContext<PingBoardDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql =>
+                npgsql.MigrationsAssembly(typeof(PingBoardDbContext).Assembly.FullName))
+                .UseSnakeCaseNamingConvention());
+
+        services.AddHealthChecks()
+            .AddCheck<SchedulerHealthCheck>("scheduler", tags: ["live", "ready"])
+            .AddNpgSql(connectionString, name: "postgresql", tags: ["ready"]);
+
+        return services;
+    }
+
+    private static IServiceCollection AddMonitoringServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<SchedulerOptions>(configuration.GetSection(SchedulerOptions.SectionName));
+        services.PostConfigure<SchedulerOptions>(options =>
+        {
+            if (int.TryParse(
+                configuration["PINGBOARD_WORKER_COUNT"],
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var workerCount) && workerCount > 0)
+            {
+                options.WorkerCount = workerCount;
+            }
+        });
+
         services.Configure<SsrfOptions>(options =>
         {
             if (bool.TryParse(configuration[SsrfOptions.AllowPrivateNetworkEnvVar], out var allowPrivate))
@@ -36,12 +71,12 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         services.AddSingleton<ISchedulerHeartbeat, SchedulerHeartbeat>();
-        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
-        services.AddSingleton<IPasswordHasher, PasswordHasherService>();
+        services.AddSingleton<MonitoringMetrics>();
+        services.AddSingleton<MonitoringChannels>();
+        services.AddSingleton<MonitorSchedulerEngine>();
+        services.AddSingleton<IMonitorScheduleNotifier>(sp => sp.GetRequiredService<MonitorSchedulerEngine>());
         services.AddSingleton<SsrfSafeConnectCallback>();
         services.AddSingleton<IMonitorChecker, HttpMonitorChecker>();
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
 
         services.AddHttpClient(HttpMonitorChecker.StrictClientName, client =>
         {
@@ -54,15 +89,6 @@ public static class InfrastructureServiceCollectionExtensions
             client.Timeout = Timeout.InfiniteTimeSpan;
         })
         .ConfigurePrimaryHttpMessageHandler(sp => CreateMonitorHandler(sp, ignoreTlsErrors: true));
-
-        services.AddDbContext<PingBoardDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
-                npgsql.MigrationsAssembly(typeof(PingBoardDbContext).Assembly.FullName))
-                .UseSnakeCaseNamingConvention());
-
-        services.AddHealthChecks()
-            .AddCheck<SchedulerHealthCheck>("scheduler", tags: ["live", "ready"])
-            .AddNpgSql(connectionString, name: "postgresql", tags: ["ready"]);
 
         return services;
     }
