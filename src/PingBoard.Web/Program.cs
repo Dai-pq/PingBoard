@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using PingBoard.Application.Features.Auth;
 using PingBoard.Infrastructure;
 using PingBoard.Infrastructure.Alerting;
+using PingBoard.Infrastructure.Maintenance;
 using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
 using PingBoard.Web.Components;
@@ -109,6 +110,8 @@ try
     builder.Services.AddHostedService<BatchWriterService>();
     builder.Services.AddHostedService<NotificationDispatcherService>();
     builder.Services.AddHostedService<SslCertificateCheckService>();
+    builder.Services.AddHostedService<HourlyRollupService>();
+    builder.Services.AddHostedService<DataRetentionService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();

@@ -6,6 +6,7 @@ using PingBoard.Application.Features.Alerts;
 using PingBoard.Application.Features.Auth;
 using PingBoard.Application.Features.Dashboard;
 using PingBoard.Application.Features.Endpoints;
+using PingBoard.Application.Features.Stats;
 using PingBoard.Application.Interfaces;
 using PingBoard.Application.Scheduling;
 using PingBoard.Infrastructure.Alerting;
@@ -37,6 +38,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
         services.AddScoped<IAlertChannelService, AlertChannelService>();
         services.AddScoped<IDashboardQueryService, DashboardQueryService>();
+        services.AddScoped<IEndpointStatsService, EndpointStatsService>();
         services.AddSingleton<IAlertSender, TelegramAlertSender>();
         services.AddHttpClient(TelegramAlertSender.ClientName, client =>
         {
