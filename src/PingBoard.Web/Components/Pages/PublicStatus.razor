@@ -1,7 +1,88 @@
 @page "/status"
 @attribute [Microsoft.AspNetCore.OutputCaching.OutputCache(Duration = 30)]
+@attribute [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(PingBoard.Web.Endpoints.PublicStatusEndpoints.PublicStatusRateLimitPolicy)]
+@using System.Globalization
+@using PingBoard.Application.Features.PublicStatus
+@using PingBoard.Domain.Enums
+@inject IPublicStatusService PublicStatusService
 
-<PageTitle>PingBoard Status</PageTitle>
+<PageTitle>PingBoard — Public Status</PageTitle>
+<HeadContent>
+    <meta http-equiv="refresh" content="60" />
+</HeadContent>
 
 <h1>Trạng thái Hệ thống (Public Status)</h1>
-<p>Trang này được render bằng Static SSR + Output Cache 30 giây (không mở SignalR WebSocket).</p>
+
+@if (_status is not null)
+{
+    <section style="padding:1rem;border-radius:6px;margin-bottom:1.25rem;background:@GetBannerBg(_status.OverallStatus);border:1px solid #ddd;">
+        <strong style="font-size:1.15rem;">@_status.OverallStatus</strong>
+        <div style="font-size:0.85rem;color:#555;margin-top:0.25rem;">
+            Cập nhật lúc @_status.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) UTC
+        </div>
+    </section>
+
+    @if (_status.ActiveIncidents.Count > 0)
+    {
+        <section style="border:1px solid #ef9a9a;background:#ffebee;border-radius:6px;padding:0.75rem;margin-bottom:1.25rem;">
+            <h2 style="margin:0 0 0.5rem;font-size:1rem;color:#b71c1c;">Sự cố đang ảnh hưởng</h2>
+            <ul style="margin:0;padding-left:1.25rem;">
+                @foreach (var inc in _status.ActiveIncidents)
+                {
+                    <li><strong>@inc.MonitorName</strong> — @inc.Type (từ @inc.StartedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) UTC)</li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (_status.Services.Count == 0)
+    {
+        <p>Hiện chưa có dịch vụ công khai nào được cấu hình.</p>
+    }
+    else
+    {
+        <table style="width:100%;border-collapse:collapse;">
+            <thead>
+                <tr style="text-align:left;border-bottom:2px solid #ccc;">
+                    <th>Dịch vụ</th>
+                    <th>Trạng thái</th>
+                    <th>Uptime 24h</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var svc in _status.Services)
+                {
+                    <tr style="border-bottom:1px solid #eee;">
+                        <td><strong>@svc.Name</strong></td>
+                        <td><span style="font-weight:600;color:@GetStateColor(svc.State);">@svc.State</span></td>
+                        <td>@(svc.Uptime24hPercent.HasValue ? $"{svc.Uptime24hPercent.Value:F2}%" : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private PublicStatusPageDto? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await PublicStatusService.GetStatusAsync(CancellationToken.None);
+    }
+
+    private static string GetBannerBg(string overall) => overall switch
+    {
+        "Partial Outage" => "#ffebee",
+        "Degraded Performance" => "#fff8e1",
+        _ => "#e8f5e9",
+    };
+
+    private static string GetStateColor(MonitorState state) => state switch
+    {
+        MonitorState.Up => "#2e7d32",
+        MonitorState.Degraded => "#ef6c00",
+        MonitorState.Down => "#c62828",
+        _ => "#616161",
+    };
+}

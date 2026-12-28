@@ -74,7 +74,8 @@ try
             {
                 OnRedirectToLogin = ctx =>
                 {
-                    if (ctx.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+                    if (ctx.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+                        || ctx.Request.Path.StartsWithSegments("/metrics", StringComparison.OrdinalIgnoreCase))
                     {
                         ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                         return Task.CompletedTask;
@@ -89,6 +90,7 @@ try
     builder.Services.AddAuthorization();
 
     var loginRateLimit = builder.Configuration.GetValue("PINGBOARD_LOGIN_RATE_LIMIT", defaultValue: 10);
+    var publicStatusRateLimit = builder.Configuration.GetValue("PINGBOARD_PUBLIC_STATUS_RATE_LIMIT", defaultValue: 60);
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -98,6 +100,15 @@ try
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = loginRateLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+        options.AddPolicy(PublicStatusEndpoints.PublicStatusRateLimitPolicy, context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = publicStatusRateLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));
@@ -112,6 +123,7 @@ try
     builder.Services.AddHostedService<SslCertificateCheckService>();
     builder.Services.AddHostedService<HourlyRollupService>();
     builder.Services.AddHostedService<DataRetentionService>();
+    builder.Services.AddHostedService<SchedulerWatchdogService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
@@ -184,6 +196,8 @@ try
     app.MapPingBoardMonitorEndpoints();
     app.MapPingBoardAlertChannelEndpoints();
     app.MapPingBoardDashboardEndpoints();
+    app.MapPingBoardPublicStatusEndpoints();
+    app.MapPingBoardMetricsEndpoints();
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

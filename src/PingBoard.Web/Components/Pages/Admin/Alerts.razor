@@ -19,6 +19,18 @@
     <div style="margin-top:0.75rem;">
         <button @onclick="CreateTelegramAsync" style="padding:0.45rem 1rem;cursor:pointer;">Thêm kênh Telegram</button>
     </div>
+
+    <hr style="margin:1rem 0;border:none;border-top:1px solid #eee;" />
+
+    <h2 style="margin-top:0;">Thêm kênh Discord Webhook mới</h2>
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:0.5rem;align-items:end;">
+        <label>Tên kênh<input @bind="_discordName" placeholder="Ops Discord" style="width:100%;padding:0.4rem;" /></label>
+        <label>Webhook URL<input @bind="_discordWebhookUrl" type="password" placeholder="https://discord.com/api/webhooks/..." style="width:100%;padding:0.4rem;" /></label>
+    </div>
+    <div style="margin-top:0.75rem;">
+        <button @onclick="CreateDiscordAsync" style="padding:0.45rem 1rem;cursor:pointer;">Thêm kênh Discord</button>
+    </div>
+
     @if (!string.IsNullOrEmpty(_message))
     {
         <p style="color:@(_isError ? "#c62828" : "#2e7d32");margin:0.5rem 0 0;">@_message</p>
@@ -66,6 +78,8 @@ else
     private string _name = string.Empty;
     private string _botToken = string.Empty;
     private string _chatId = string.Empty;
+    private string _discordName = string.Empty;
+    private string _discordWebhookUrl = string.Empty;
     private string? _message;
     private bool _isError;
 
@@ -100,6 +114,28 @@ else
         _name = string.Empty;
         _botToken = string.Empty;
         _chatId = string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task CreateDiscordAsync()
+    {
+        _message = null;
+        var result = await ChannelService.CreateAsync(new UpsertAlertChannelRequest(
+            Name: _discordName,
+            Type: AlertChannelType.Discord,
+            DiscordWebhookUrl: _discordWebhookUrl), CancellationToken.None);
+
+        if (!result.IsSuccess)
+        {
+            _isError = true;
+            _message = result.ErrorMessage;
+            return;
+        }
+
+        _isError = false;
+        _message = "Đã thêm kênh Discord.";
+        _discordName = string.Empty;
+        _discordWebhookUrl = string.Empty;
         await ReloadAsync();
     }
 
