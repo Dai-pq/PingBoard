@@ -1,0 +1,117 @@
+@page "/admin/monitors"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using PingBoard.Application.Features.Endpoints
+@inject IMonitorEndpointService EndpointService
+
+<PageTitle>Quản lý Monitor — PingBoard</PageTitle>
+
+<h1>Quản lý Endpoints</h1>
+
+<section style="border:1px solid #ddd;padding:1rem;border-radius:6px;margin-bottom:1.5rem;">
+    <h2 style="margin-top:0;">Thêm Endpoint mới</h2>
+    <div style="display:grid;grid-template-columns:1fr 2fr 100px 100px;gap:0.5rem;align-items:end;">
+        <label>Tên<input @bind="_name" placeholder="Checkout API" style="width:100%;padding:0.4rem;" /></label>
+        <label>URL<input @bind="_url" placeholder="https://api.example.com/health" style="width:100%;padding:0.4rem;" /></label>
+        <label>Chu kỳ (s)<input type="number" @bind="_intervalSeconds" min="30" max="3600" style="width:100%;padding:0.4rem;" /></label>
+        <label>Timeout (s)<input type="number" @bind="_timeoutSeconds" min="1" max="30" style="width:100%;padding:0.4rem;" /></label>
+    </div>
+    <div style="margin-top:0.75rem;display:flex;gap:1rem;align-items:center;">
+        <label><input type="checkbox" @bind="_isPublic" /> Hiển thị công khai (/status)</label>
+        <button @onclick="CreateAsync" style="padding:0.45rem 1rem;cursor:pointer;">Thêm mới</button>
+    </div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <p style="color:#c62828;margin:0.5rem 0 0;">@_error</p>
+    }
+</section>
+
+@if (_items.Count == 0)
+{
+    <p>Chưa có endpoint nào.</p>
+}
+else
+{
+    <table style="width:100%;border-collapse:collapse;">
+        <thead>
+            <tr style="text-align:left;border-bottom:2px solid #ccc;">
+                <th>Tên</th>
+                <th>URL</th>
+                <th>Trạng thái</th>
+                <th>Chu kỳ</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in _items)
+            {
+                <tr style="border-bottom:1px solid #eee;">
+                    <td>@item.Name</td>
+                    <td><code>@item.Url</code></td>
+                    <td>@item.State</td>
+                    <td>@(item.IntervalSeconds)s</td>
+                    <td>
+                        <button @onclick="() => TogglePauseAsync(item)">@(item.IsPaused ? "Tiếp tục" : "Tạm dừng")</button>
+                        <button @onclick="() => DeleteAsync(item.Id)" style="margin-left:0.25rem;">Xóa</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<MonitorEndpointSummaryDto> _items = [];
+    private string _name = string.Empty;
+    private string _url = string.Empty;
+    private int _intervalSeconds = 60;
+    private int _timeoutSeconds = 10;
+    private bool _isPublic;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var list = await EndpointService.ListAsync(CancellationToken.None);
+        _items = list.ToList();
+    }
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        var res = await EndpointService.CreateAsync(
+            new UpsertMonitorEndpointRequest(
+                Name: _name,
+                Url: _url,
+                IntervalSeconds: _intervalSeconds,
+                TimeoutSeconds: _timeoutSeconds,
+                IsPublic: _isPublic),
+            CancellationToken.None);
+
+        if (!res.IsSuccess)
+        {
+            _error = res.ErrorMessage;
+            return;
+        }
+
+        _name = string.Empty;
+        _url = string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task TogglePauseAsync(MonitorEndpointSummaryDto item)
+    {
+        await EndpointService.SetPausedAsync(item.Id, !item.IsPaused, CancellationToken.None);
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        await EndpointService.SoftDeleteAsync(id, CancellationToken.None);
+        await ReloadAsync();
+    }
+}

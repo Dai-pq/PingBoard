@@ -11,8 +11,8 @@ using Xunit;
 
 namespace PingBoard.IntegrationTests;
 
+[Collection("Integration")]
 public sealed class AuthIntegrationTests(PingBoardWebApplicationFactory factory)
-    : IClassFixture<PingBoardWebApplicationFactory>
 {
     [Fact]
     public async Task Login_FirstLoginRequiresPasswordChange_AndAllowsChangingPassword()

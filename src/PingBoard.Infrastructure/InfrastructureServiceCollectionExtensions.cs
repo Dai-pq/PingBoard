@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PingBoard.Application.Features.Auth;
+using PingBoard.Application.Features.Endpoints;
 using PingBoard.Application.Interfaces;
 using PingBoard.Application.Scheduling;
 using PingBoard.Infrastructure.Monitoring;
@@ -30,6 +31,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPasswordHasher, PasswordHasherService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
 
         services.AddDbContext<PingBoardDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>

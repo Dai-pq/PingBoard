@@ -16,7 +16,7 @@ using Serilog;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture)
-    .CreateBootstrapLogger();
+    .CreateLogger();
 
 try
 {
@@ -173,6 +173,7 @@ try
     app.MapStaticAssets();
     app.MapPingBoardHealthEndpoints();
     app.MapPingBoardAuthEndpoints();
+    app.MapPingBoardMonitorEndpoints();
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

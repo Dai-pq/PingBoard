@@ -46,8 +46,11 @@ public sealed class PingBoardWebApplicationFactory : WebApplicationFactory<Progr
     }
 }
 
+[CollectionDefinition("Integration")]
+public sealed class IntegrationTestCollection : ICollectionFixture<PingBoardWebApplicationFactory>;
+
+[Collection("Integration")]
 public sealed class DatabaseSchemaIntegrationTests(PingBoardWebApplicationFactory factory)
-    : IClassFixture<PingBoardWebApplicationFactory>
 {
     [Fact]
     public async Task HealthEndpoints_ReturnOk_AfterMigrationsApply()
