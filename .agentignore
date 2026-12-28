@@ -1,0 +1,11 @@
+bin/
+obj/
+.git/
+node_modules/
+wwwroot/lib/
+TestResults/
+*.lock
+*.log
+*.dump
+*.sql.gz
+**/Migrations/*.cs
