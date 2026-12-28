@@ -2,10 +2,12 @@ using System.Net.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PingBoard.Application.Features.Alerts;
 using PingBoard.Application.Features.Auth;
 using PingBoard.Application.Features.Endpoints;
 using PingBoard.Application.Interfaces;
 using PingBoard.Application.Scheduling;
+using PingBoard.Infrastructure.Alerting;
 using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
 using PingBoard.Infrastructure.Security;
@@ -32,6 +34,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddMonitoringServices(configuration);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
+        services.AddScoped<IAlertChannelService, AlertChannelService>();
+        services.AddSingleton<IAlertSender, TelegramAlertSender>();
+        services.AddHttpClient(TelegramAlertSender.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
 
         services.AddDbContext<PingBoardDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>

@@ -21,7 +21,8 @@ public sealed class BatchWriterIncidentIntegrationTests(PingBoardWebApplicationF
     {
         var endpointId = Guid.CreateVersion7();
         var channelId = Guid.CreateVersion7();
-        var now = DateTimeOffset.UtcNow;
+        // Use a future timestamp so background NotificationDispatcherService does not dispatch test rows mid-assertion
+        var now = DateTimeOffset.UtcNow.AddDays(10);
 
         await using (var setupScope = factory.Services.CreateAsyncScope())
         {

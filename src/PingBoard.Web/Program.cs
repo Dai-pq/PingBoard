@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PingBoard.Application.Features.Auth;
 using PingBoard.Infrastructure;
+using PingBoard.Infrastructure.Alerting;
 using PingBoard.Infrastructure.Monitoring;
 using PingBoard.Infrastructure.Persistence;
 using PingBoard.Web.Components;
@@ -106,6 +107,7 @@ try
     builder.Services.AddHostedService<SchedulerService>();
     builder.Services.AddHostedService<WorkerPoolService>();
     builder.Services.AddHostedService<BatchWriterService>();
+    builder.Services.AddHostedService<NotificationDispatcherService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
@@ -176,6 +178,7 @@ try
     app.MapPingBoardHealthEndpoints();
     app.MapPingBoardAuthEndpoints();
     app.MapPingBoardMonitorEndpoints();
+    app.MapPingBoardAlertChannelEndpoints();
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

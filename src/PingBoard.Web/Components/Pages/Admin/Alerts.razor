@@ -1,0 +1,118 @@
+@page "/admin/alerts"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using PingBoard.Application.Features.Alerts
+@using PingBoard.Domain.Enums
+@inject IAlertChannelService ChannelService
+
+<PageTitle>Kênh Cảnh Báo — PingBoard</PageTitle>
+
+<h1>Kênh Cảnh Báo (Telegram / Discord)</h1>
+
+<section style="border:1px solid #ddd;padding:1rem;border-radius:6px;margin-bottom:1.5rem;">
+    <h2 style="margin-top:0;">Thêm kênh Telegram mới</h2>
+    <div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:0.5rem;align-items:end;">
+        <label>Tên kênh<input @bind="_name" placeholder="Ops Telegram" style="width:100%;padding:0.4rem;" /></label>
+        <label>Bot Token<input @bind="_botToken" type="password" placeholder="123456:ABC-DEF..." style="width:100%;padding:0.4rem;" /></label>
+        <label>Chat ID<input @bind="_chatId" placeholder="-1001234567890" style="width:100%;padding:0.4rem;" /></label>
+    </div>
+    <div style="margin-top:0.75rem;">
+        <button @onclick="CreateTelegramAsync" style="padding:0.45rem 1rem;cursor:pointer;">Thêm kênh Telegram</button>
+    </div>
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <p style="color:@(_isError ? "#c62828" : "#2e7d32");margin:0.5rem 0 0;">@_message</p>
+    }
+</section>
+
+@if (_channels.Count == 0)
+{
+    <p>Chưa có kênh cảnh báo nào.</p>
+}
+else
+{
+    <table style="width:100%;border-collapse:collapse;">
+        <thead>
+            <tr style="text-align:left;border-bottom:2px solid #ccc;">
+                <th>Tên</th>
+                <th>Loại</th>
+                <th>Đích (đã che)</th>
+                <th>Trạng thái</th>
+                <th>Endpoints</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ch in _channels)
+            {
+                <tr style="border-bottom:1px solid #eee;">
+                    <td>@ch.Name</td>
+                    <td>@ch.Type</td>
+                    <td><code>@ch.MaskedTarget</code></td>
+                    <td>@(ch.IsEnabled ? "Bật" : "Tắt")</td>
+                    <td>@ch.BoundEndpointCount</td>
+                    <td>
+                        <button @onclick="() => SendTestAsync(ch.Id)">Gửi thử</button>
+                        <button @onclick="() => DeleteAsync(ch.Id)">Xóa</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<AlertChannelSummaryDto> _channels = [];
+    private string _name = string.Empty;
+    private string _botToken = string.Empty;
+    private string _chatId = string.Empty;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _channels = await ChannelService.ListAsync(CancellationToken.None);
+    }
+
+    private async Task CreateTelegramAsync()
+    {
+        _message = null;
+        var result = await ChannelService.CreateAsync(new UpsertAlertChannelRequest(
+            Name: _name,
+            Type: AlertChannelType.Telegram,
+            TelegramBotToken: _botToken,
+            TelegramChatId: _chatId), CancellationToken.None);
+
+        if (!result.IsSuccess)
+        {
+            _isError = true;
+            _message = result.ErrorMessage;
+            return;
+        }
+
+        _isError = false;
+        _message = "Đã thêm kênh cảnh báo.";
+        _name = string.Empty;
+        _botToken = string.Empty;
+        _chatId = string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task SendTestAsync(Guid id)
+    {
+        var result = await ChannelService.EnqueueTestAlertAsync(id, CancellationToken.None);
+        _isError = !result.IsSuccess;
+        _message = result.IsSuccess ? $"Đã xếp hàng tin thử #{result.Value}." : result.ErrorMessage;
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        await ChannelService.DeleteAsync(id, CancellationToken.None);
+        await ReloadAsync();
+    }
+}
