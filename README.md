@@ -22,7 +22,7 @@ docker compose up -d --build
 
 ## Tiến độ Triển khai (Lộ trình 8 Tuần)
 - [x] **Day 0 + Tuần 1:** Khung Clean Architecture (.NET 10), `.agent/rules/`, `Directory.Build.props`, PostgreSQL 17 + EF Core Schema v2.0 + Migration đầu tiên, Health endpoints (`/health/live`, `/health/ready`), Caddy + Docker Compose, GitHub Actions CI, Unit & Integration Tests (Testcontainers).
-- [ ] **Tuần 2:** F01 (Đăng nhập quản trị, Lockout, bắt buộc đổi mật khẩu) & F02 (CRUD `MonitorEndpoint`, mã hóa headers AES-256-GCM).
+- [x] **Tuần 2:** F01 (Đăng nhập quản trị, Lockout 5/15m, Rate Limit, bắt buộc đổi mật khẩu lần đầu, Serilog redaction) & F02 (CRUD `MonitorEndpoint`, mã hóa headers AES-256-GCM, `xmin` concurrency, Admin UI `/admin/monitors`).
 - [ ] **Tuần 3:** Scheduler (`PriorityQueue` + Jitter + Fast-Retry), Worker Pool (100 workers), F03 HTTP Checker + chống SSRF tầng Socket.
 - [ ] **Tuần 4:** `IncidentEvaluator` + Canary Guard, `MonitorRuntime`, Outbox Worker & F05 Telegram Alert.
 - [ ] **Tuần 5:** F06 Dashboard Realtime (Admin Interactive Server) & F07 `SslCertificateCheckService` — Release v0.1 (100% P0).
