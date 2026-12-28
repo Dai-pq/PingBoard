@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PingBoard.Application.Features.Alerts;
 using PingBoard.Application.Features.Auth;
+using PingBoard.Application.Features.Dashboard;
 using PingBoard.Application.Features.Endpoints;
 using PingBoard.Application.Interfaces;
 using PingBoard.Application.Scheduling;
@@ -35,6 +36,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMonitorEndpointService, MonitorEndpointService>();
         services.AddScoped<IAlertChannelService, AlertChannelService>();
+        services.AddScoped<IDashboardQueryService, DashboardQueryService>();
         services.AddSingleton<IAlertSender, TelegramAlertSender>();
         services.AddHttpClient(TelegramAlertSender.ClientName, client =>
         {
@@ -101,8 +103,16 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ICanaryProbe, TcpCanaryProbe>();
         services.AddSingleton<CanaryOutageGuard>();
         services.AddSingleton<SsrfSafeConnectCallback>();
+        services.AddSingleton<SslCertificateProbe>();
+        services.AddSingleton<SslCheckTrigger>();
+        services.AddSingleton<ISslCheckTrigger>(sp => sp.GetRequiredService<SslCheckTrigger>());
         services.AddSingleton<IMonitorChecker, HttpMonitorChecker>();
 
+        return services.AddMonitorHttpClients();
+    }
+
+    private static IServiceCollection AddMonitorHttpClients(this IServiceCollection services)
+    {
         services.AddHttpClient(HttpMonitorChecker.StrictClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

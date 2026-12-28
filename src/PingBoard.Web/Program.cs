@@ -108,6 +108,7 @@ try
     builder.Services.AddHostedService<WorkerPoolService>();
     builder.Services.AddHostedService<BatchWriterService>();
     builder.Services.AddHostedService<NotificationDispatcherService>();
+    builder.Services.AddHostedService<SslCertificateCheckService>();
 
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
@@ -179,6 +180,7 @@ try
     app.MapPingBoardAuthEndpoints();
     app.MapPingBoardMonitorEndpoints();
     app.MapPingBoardAlertChannelEndpoints();
+    app.MapPingBoardDashboardEndpoints();
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();

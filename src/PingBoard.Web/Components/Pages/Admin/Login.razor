@@ -31,7 +31,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     });
     if (res.ok) {
         const data = await res.json();
-        window.location.href = data.mustChangePassword ? '/admin/change-password' : '/admin/monitors';
+        window.location.href = data.mustChangePassword ? '/admin/change-password' : '/admin/dashboard';
     } else if (res.status === 423) {
         errEl.textContent = 'Tài khoản tạm khóa 15 phút do nhập sai nhiều lần.';
     } else if (res.status === 429) {

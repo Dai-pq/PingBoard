@@ -1,5 +1,14 @@
 @inherits LayoutComponentBase
 
+<header style="border-bottom:1px solid #e0e0e0;background:#fafafa;">
+    <nav style="font-family: system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 0.75rem 1rem; display:flex; gap:1rem; align-items:center;">
+        <a href="/" style="font-weight:700;text-decoration:none;color:#111;">PingBoard</a>
+        <a href="/admin/dashboard">Dashboard</a>
+        <a href="/admin/monitors">Monitors</a>
+        <a href="/admin/alerts">Alerts</a>
+        <a href="/status">Public Status</a>
+    </nav>
+</header>
 <main style="font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem;">
     @Body
 </main>

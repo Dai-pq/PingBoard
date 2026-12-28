@@ -1,0 +1,223 @@
+@page "/admin/dashboard"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@implements IAsyncDisposable
+@using System.Globalization
+@using PingBoard.Application.Features.Dashboard
+@using PingBoard.Application.Interfaces
+@using PingBoard.Domain.Enums
+@inject IDashboardQueryService DashboardService
+@inject IMonitorEventPublisher EventPublisher
+
+<PageTitle>Dashboard — PingBoard</PageTitle>
+
+<h1>Realtime Monitoring Dashboard</h1>
+
+@if (_overview is null)
+{
+    <p>Đang tải dữ liệu...</p>
+}
+else
+{
+    <section style="display:grid;grid-template-columns:repeat(5,1fr);gap:0.75rem;margin-bottom:1.25rem;">
+        <div style="border:1px solid #ddd;border-radius:6px;padding:0.75rem;">
+            <div style="font-size:0.85rem;color:#555;">Tổng số</div>
+            <div style="font-size:1.5rem;font-weight:700;">@_overview.TotalMonitors</div>
+        </div>
+        <div style="border:1px solid #c8e6c9;background:#f1f8e9;border-radius:6px;padding:0.75rem;">
+            <div style="font-size:0.85rem;color:#2e7d32;">Up</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#2e7d32;">@_overview.UpCount</div>
+        </div>
+        <div style="border:1px solid #ffe0b2;background:#fff8e1;border-radius:6px;padding:0.75rem;">
+            <div style="font-size:0.85rem;color:#ef6c00;">Degraded</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#ef6c00;">@_overview.DegradedCount</div>
+        </div>
+        <div style="border:1px solid #ffcdd2;background:#ffebee;border-radius:6px;padding:0.75rem;">
+            <div style="font-size:0.85rem;color:#c62828;">Down</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#c62828;">@_overview.DownCount</div>
+        </div>
+        <div style="border:1px solid #ddd;background:#f5f5f5;border-radius:6px;padding:0.75rem;">
+            <div style="font-size:0.85rem;color:#616161;">Paused</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#616161;">@_overview.PausedCount</div>
+        </div>
+    </section>
+
+    @if (_overview.ActiveIncidents.Count > 0)
+    {
+        <section style="border:1px solid #ef9a9a;background:#ffebee;border-radius:6px;padding:0.75rem;margin-bottom:1.25rem;">
+            <h2 style="margin:0 0 0.5rem;font-size:1rem;color:#b71c1c;">Sự cố đang mở (@_overview.ActiveIncidents.Count)</h2>
+            <ul style="margin:0;padding-left:1.25rem;">
+                @foreach (var inc in _overview.ActiveIncidents)
+                {
+                    <li><strong>[@inc.Type] @inc.MonitorName</strong> — @inc.Cause (từ @inc.StartedAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture) UTC)</li>
+                }
+            </ul>
+        </section>
+    }
+
+    <table style="width:100%;border-collapse:collapse;">
+        <thead>
+            <tr style="text-align:left;border-bottom:2px solid #ccc;">
+                <th>Endpoint</th>
+                <th>Trạng thái</th>
+                <th>Uptime 24h</th>
+                <th>Latency</th>
+                <th>SSL</th>
+                <th>Biểu đồ</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in _overview.Monitors)
+            {
+                <tr style="border-bottom:1px solid #eee;">
+                    <td>
+                        <strong>@item.Name</strong><br />
+                        <small style="color:#666;">@item.Url</small>
+                    </td>
+                    <td><span style="font-weight:600;color:@GetStateColor(item.State);">@item.State</span></td>
+                    <td>@(item.Uptime24hPercent.HasValue ? $"{item.Uptime24hPercent.Value:F2}%" : "—")</td>
+                    <td>@(item.LastLatencyMs.HasValue ? $"{item.LastLatencyMs.Value} ms" : "—")</td>
+                    <td>@FormatSslBadge(item)</td>
+                    <td><button @onclick="() => SelectMonitorAsync(item.Id, item.Name)">Xem</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (_selectedMonitorId.HasValue)
+    {
+        <section style="margin-top:1.5rem;border:1px solid #ddd;border-radius:6px;padding:1rem;">
+            <h2 style="margin-top:0;font-size:1rem;">Độ trễ 24h: @_selectedMonitorName (@_history.Count điểm)</h2>
+            @if (_history.Count >= 2)
+            {
+                <svg viewBox="0 0 600 120" style="width:100%;max-width:600px;height:120px;border:1px solid #eee;background:#fafafa;">
+                    <polyline fill="none" stroke="#1565c0" stroke-width="2" points="@BuildSvgPoints(_history)" />
+                </svg>
+            }
+            else
+            {
+                <p>Chưa đủ dữ liệu để vẽ biểu đồ.</p>
+            }
+        </section>
+    }
+
+    <p style="font-size:0.8rem;color:#666;margin-top:1rem;">
+        Cập nhật lúc @_overview.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) UTC (debounce 1.5s).
+    </p>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private DashboardOverviewDto? _overview;
+    private Guid? _selectedMonitorId;
+    private string _selectedMonitorName = string.Empty;
+    private IReadOnlyList<LatencyPointDto> _history = [];
+    private int _dirty;
+    private Task? _debounceLoopTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        EventPublisher.MonitorsUpdated += OnMonitorsUpdated;
+        await ReloadAsync();
+        _debounceLoopTask = RunDebounceLoopAsync(_cts.Token);
+    }
+
+    private void OnMonitorsUpdated(object? sender, EventArgs e)
+    {
+        Interlocked.Exchange(ref _dirty, 1);
+    }
+
+    private async Task RunDebounceLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (Interlocked.Exchange(ref _dirty, 0) == 1)
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await ReloadAsync();
+                        StateHasChanged();
+                    });
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Component disposed
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _overview = await DashboardService.GetOverviewAsync(_cts.Token);
+        if (_selectedMonitorId.HasValue)
+        {
+            _history = await DashboardService.GetRecentHistoryAsync(_selectedMonitorId.Value, 120, _cts.Token);
+        }
+    }
+
+    private async Task SelectMonitorAsync(Guid id, string name)
+    {
+        _selectedMonitorId = id;
+        _selectedMonitorName = name;
+        _history = await DashboardService.GetRecentHistoryAsync(id, 120, _cts.Token);
+    }
+
+    private static string GetStateColor(MonitorState state) => state switch
+    {
+        MonitorState.Up => "#2e7d32",
+        MonitorState.Degraded => "#ef6c00",
+        MonitorState.Down => "#c62828",
+        MonitorState.Paused => "#616161",
+        _ => "#555",
+    };
+
+    private static string FormatSslBadge(DashboardMonitorItemDto item)
+    {
+        if (!item.SslExpiresAt.HasValue)
+        {
+            return "—";
+        }
+
+        var days = (int)Math.Floor((item.SslExpiresAt.Value - DateTimeOffset.UtcNow).TotalDays);
+        var validity = item.SslIsValid == false ? "INVALID" : "OK";
+        return $"{validity} ({days}d)";
+    }
+
+    private static string BuildSvgPoints(IReadOnlyList<LatencyPointDto> points)
+    {
+        var maxLatency = Math.Max(1, points.Max(p => p.LatencyMs));
+        var stepX = 580.0 / Math.Max(1, points.Count - 1);
+        var coords = new string[points.Count];
+        for (var i = 0; i < points.Count; i++)
+        {
+            var x = 10 + (i * stepX);
+            var y = 110 - (points[i].LatencyMs * 95.0 / maxLatency);
+            coords[i] = string.Create(CultureInfo.InvariantCulture, $"{x:F1},{y:F1}");
+        }
+
+        return string.Join(' ', coords);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        EventPublisher.MonitorsUpdated -= OnMonitorsUpdated;
+        await _cts.CancelAsync();
+        if (_debounceLoopTask is not null)
+        {
+            try
+            {
+                await _debounceLoopTask;
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on disposal
+            }
+        }
+
+        _cts.Dispose();
+    }
+}

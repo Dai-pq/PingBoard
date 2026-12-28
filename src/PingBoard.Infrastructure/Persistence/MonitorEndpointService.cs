@@ -12,7 +12,8 @@ public sealed class MonitorEndpointService(
     PingBoardDbContext dbContext,
     ISecretProtector secretProtector,
     TimeProvider timeProvider,
-    IMonitorScheduleNotifier scheduleNotifier) : IMonitorEndpointService
+    IMonitorScheduleNotifier scheduleNotifier,
+    ISslCheckTrigger sslCheckTrigger) : IMonitorEndpointService
 {
     public async Task<IReadOnlyList<MonitorEndpointSummaryDto>> ListAsync(CancellationToken cancellationToken)
     {
@@ -96,6 +97,10 @@ public sealed class MonitorEndpointService(
         dbContext.MonitorEndpoints.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
         scheduleNotifier.NotifyEndpointsChanged();
+        if (entity.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            sslCheckTrigger.RequestCheck(entity.Id);
+        }
 
         return new OperationResult<MonitorEndpointDetailDto>(OperationStatus.Success, MapDetail(entity));
     }
@@ -140,6 +145,11 @@ public sealed class MonitorEndpointService(
         }
 
         scheduleNotifier.NotifyEndpointsChanged();
+        if (entity.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            sslCheckTrigger.RequestCheck(entity.Id);
+        }
+
         return new OperationResult<MonitorEndpointDetailDto>(OperationStatus.Success, MapDetail(entity));
     }
 
