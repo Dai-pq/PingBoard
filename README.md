@@ -1,5 +1,14 @@
 # PingBoard
 
+[![CI](https://github.com/Dai-pq/PingBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/Dai-pq/PingBoard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+![.NET 10](https://img.shields.io/badge/.NET%2010-512BD4?style=flat-square&logo=dotnet&logoColor=white)
+![Blazor](https://img.shields.io/badge/Blazor-512BD4?style=flat-square&logo=blazor&logoColor=white)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL%2017-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+> **Overview:** Self-hosted uptime & API performance monitoring system engineered for 1 vCPU / 1 GB RAM VPS deployments (< 300 MB app RAM), with socket-level SSRF protection, AES-256-GCM encrypted headers, SSL certificate tracking, transactional Telegram/Discord alerting, and Prometheus metrics.
+
 Hệ thống giám sát **Uptime & Hiệu năng API** tự vận hành (self-hosted), tối ưu cho VPS **1 vCPU / 1 GB RAM** (< 300 MB App RAM), xây dựng với **.NET 10**, **Blazor**, **PostgreSQL 17**, **Caddy** và **Docker Compose**.
 
 ## Tính năng Chính (Release v1.0)
